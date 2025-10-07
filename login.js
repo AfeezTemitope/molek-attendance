@@ -1,6 +1,8 @@
 const API_BASE_URL = 'https://molek-school-backend-production.up.railway.app';
+// const API_BASE_URL = 'http://127.0.0.1:8000'
 const form = document.getElementById('login-form');
 const errorDiv = document.getElementById('error-message');
+const loginBtn = form.querySelector('button');
 
 form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -8,11 +10,14 @@ form.addEventListener('submit', async (e) => {
     const email = document.getElementById('email-input').value.trim();
     const password = document.getElementById('password-input').value.trim();
 
-    // Clear previous errors
     errorDiv.classList.add('hidden');
     errorDiv.textContent = '';
+    loginBtn.disabled = true;
+    loginBtn.innerHTML = `<span class="loader mr-2"></span> Logging in...`;
 
     try {
+        console.log("🔐 Attempting login with:", email);
+
         const response = await fetch(`${API_BASE_URL}/molek/users/login/admission/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -20,21 +25,21 @@ form.addEventListener('submit', async (e) => {
         });
 
         const data = await response.json();
+        console.log("📦 Login response:", data);
 
-        if (!response.ok) {
-            throw new Error(data.error || 'Invalid login');
-        }
+        if (!response.ok) throw new Error(data.error || 'Invalid login');
 
-        // Save tokens and user data
         localStorage.setItem('access_token', data.access);
         localStorage.setItem('refresh_token', data.refresh);
         localStorage.setItem('user', JSON.stringify(data.user));
 
-        // Redirect to attendance dashboard
+        console.log("✅ Tokens saved. Redirecting to attendance page...");
         window.location.href = '/attendance.html';
-
     } catch (err) {
+        console.error("❌ Login failed:", err);
         errorDiv.textContent = err.message;
         errorDiv.classList.remove('hidden');
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Log In';
     }
 });
