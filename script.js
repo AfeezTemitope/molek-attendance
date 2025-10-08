@@ -1,10 +1,10 @@
+// const BACKEND_URL ='http://localhost:8000';
 const BACKEND_URL = 'https://molek-school-backend-production.up.railway.app';
-// const BACKEND_URL = 'http://localhost:8000';
 const TOKEN = localStorage.getItem('access_token');
 
 if (!TOKEN) {
     alert("Please log in first.");
-    window.location.href = "/login.html";
+    window.location.href = '/login.html';
 }
 
 // Show toast notification
@@ -19,7 +19,7 @@ function showToast(message, type = 'info') {
         info: 'bg-blue-600 text-white'
     };
 
-    toast.className = `${styles[type]} px-4 py-3 rounded shadow mt-2 pointer-events-auto`;
+    toast.className = `${styles[type]} px-4 py-3 rounded shadow-lg mt-2 pointer-events-auto`;
     toast.textContent = message;
     container.appendChild(toast);
 
@@ -29,59 +29,55 @@ function showToast(message, type = 'info') {
     }, 5000);
 }
 
-// Load teacher's classes and students
+// Load classes teacher teaches
 async function loadClasses() {
-    try {
-        const res = await fetch(`${BACKEND_URL}/molek/attendance/classes/`, {
-            headers: {
-                'Authorization': `Bearer ${TOKEN}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const classesData = await res.json();
-        const select = document.getElementById('class-select');
-
-        // Clear dropdown
-        select.innerHTML = '<option value="">Choose a class...</option>';
-
-        classesData.forEach(cls => {
-            const opt = document.createElement('option');
-            opt.value = cls.class_name;
-            opt.textContent = `${cls.class_name} (${cls.count} students)`;
-            select.appendChild(opt);
-        });
-    } catch (err) {
-        console.error("Failed to load classes:", err);
-        showToast("❌ Failed to load your classes", "error");
-    }
-}
-
-// On class change → show student list
-document.getElementById('class-select').addEventListener('change', async (e) => {
-    const className = e.target.value;
-    if (!className) return;
-
     try {
         const res = await fetch(`${BACKEND_URL}/molek/attendance/classes/`, {
             headers: { 'Authorization': `Bearer ${TOKEN}` }
         });
 
-        const classesData = await res.json();
-        const selectedClass = classesData.find(c => c.class_name === className);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const classes = await res.json();
+        const select = document.getElementById('class-select');
+
+        classes.forEach(cls => {
+            const opt = document.createElement('option');
+            opt.value = JSON.stringify({ level: cls.level, section: cls.name.slice(-1).trim() });
+            opt.textContent = cls.name;
+            select.appendChild(opt);
+        });
+    } catch (err) {
+        console.error(err);
+        showToast("❌ Failed to load classes", "error");
+    }
+}
+
+// On class change → load students
+document.getElementById('class-select').addEventListener('change', async () => {
+    const val = document.getElementById('class-select').value;
+    if (!val) return;
+
+    const { level, section } = JSON.parse(val);
+
+    try {
+        const res = await fetch(
+            `${BACKEND_URL}/molek/users/students/by-class/?class=${encodeURIComponent(level)}&section=${section}`,
+            { headers: { 'Authorization': `Bearer ${TOKEN}` } }
+        );
+
+        const data = await res.json();
+        const students = data.students || [];
         const tbody = document.getElementById('student-list');
         tbody.innerHTML = '';
 
-        if (!selectedClass || selectedClass.students.length === 0) {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `<td colspan="5" class="py-4 text-center text-gray-500">No students found.</td>`;
-            tbody.appendChild(tr);
+        if (students.length === 0) {
+            tbody.innerHTML = `
+                <tr><td colspan="5" class="py-4 text-center text-gray-500">No students in this class.</td></tr>`;
             return;
         }
 
-        selectedClass.students.forEach(s => {
+        students.forEach(s => {
             const tr = document.createElement('tr');
             tr.dataset.admission = s.admission_number;
 
@@ -97,8 +93,8 @@ document.getElementById('class-select').addEventListener('change', async (e) => 
 
         document.getElementById('attendance-form').classList.remove('hidden');
     } catch (err) {
-        console.error("Failed to render students:", err);
-        showToast("⚠️ Could not load students", "warning");
+        console.error(err);
+        showToast("⚠️ Failed to load students", "warning");
     }
 });
 
@@ -111,11 +107,15 @@ document.getElementById('attendance-form').addEventListener('submit', async (e) 
 
     rows.forEach(row => {
         const admission = row.dataset.admission;
-        const status = row.querySelector(`input[name="status_${admission}"]:checked`)?.value || 'present';
+        const status = row.querySelector(`input[name="status_${admission}"]:checked`).value;
         formData.push({ admission_number: admission, status });
     });
 
-    const payload = { records: formData };
+    const payload = {
+        records: formData,
+        date: new Date().toISOString().split('T')[0],
+        class_name: document.getElementById('class-select').selectedOptions[0].textContent
+    };
 
     try {
         const response = await fetch(`${BACKEND_URL}/molek/attendance/mark/`, {
@@ -130,7 +130,7 @@ document.getElementById('attendance-form').addEventListener('submit', async (e) 
         const result = await response.json();
 
         if (response.ok) {
-            showToast("✅ Attendance saved successfully!", "success");
+            showToast("✅ Attendance saved!", "success");
         } else {
             showToast(`⚠️ Save failed: ${Object.values(result)[0]}`, "warning");
         }

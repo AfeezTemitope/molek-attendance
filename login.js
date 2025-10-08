@@ -18,7 +18,7 @@ form.addEventListener('submit', async (e) => {
     try {
         console.log("🔐 Attempting login with:", email);
 
-        const response = await fetch(`${API_BASE_URL}/molek/users/login/admission/`, {
+        const response = await fetch(`${API_BASE_URL}/molek/users/login/staff/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: email, password })
