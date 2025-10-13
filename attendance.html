@@ -11,49 +11,67 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
+
     <!-- Favicon -->
     <link rel="icon" type="image/webp" href="/logo.webp" />
 
     <!-- Styles -->
-    <link rel="stylesheet" href="style.css" />
+    <style>
+        .animate-fadeInUp { animation: fadeInUp 0.5s ease-out; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .status-icon { cursor: pointer; transition: all 0.3s ease; }
+        .status-icon:hover { transform: scale(1.2); }
+        .status-selected { color: #1f2937; font-size: 1.5rem; }
+        .disabled-form { pointer-events: none; opacity: 0.6; }
+    </style>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans">
-
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
     <!-- Header -->
     <header class="bg-blue-700 text-white p-4 shadow-md flex justify-between items-center">
         <h1 class="text-xl font-bold">Molek Schools</h1>
         <a href="/" onclick="clearAuth()" class="hover:underline text-sm">Logout</a>
     </header>
 
-    <main class="container mx-auto py-8 px-4 max-w-4xl">
+    <main class="container mx-auto py-8 px-4 max-w-5xl">
         <h2 class="text-2xl font-bold mb-6 text-center">Daily Attendance</h2>
 
         <!-- Toast Container -->
         <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
 
-        <!-- Select Class -->
-        <div class="mb-6 text-center">
-            <label class="block text-sm font-medium mb-2">Select Your Class</label>
-            <select id="class-select" class="border border-gray-300 rounded px-3 py-2 w-full md:w-64 focus:ring-2 focus:ring-blue-500">
-                <option value="">Choose a class...</option>
-            </select>
+        <!-- Date and Class Selection -->
+        <div class="mb-6 flex flex-col md:flex-row justify-center items-center gap-4">
+            <div>
+                <label class="block text-sm font-medium mb-2">Date</label>
+                <input id="attendance-date" type="text" readonly class="border border-gray-300 rounded px-3 py-2 w-full md:w-40 bg-gray-100" value="">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-2">Select Your Class</label>
+                <select id="class-select" class="border border-gray-300 rounded px-3 py-2 w-full md:w-64 focus:ring-2 focus:ring-blue-500">
+                    <option value="">Choose a class...</option>
+                </select>
+            </div>
         </div>
 
         <!-- Attendance Form -->
         <form id="attendance-form" class="hidden bg-white shadow-md rounded-lg p-6 mb-8 animate-fadeInUp">
+            <div class="mb-4 text-sm text-gray-600">Mark attendance for <span id="class-name"></span> on <span id="display-date"></span></div>
             <table class="min-w-full table-auto border-collapse">
                 <thead>
                     <tr class="bg-gray-100">
                         <th class="py-2 px-4 text-left">Name</th>
-                        <th class="py-2 px-4 text-center">Present</th>
-                        <th class="py-2 px-4 text-center">Absent</th>
-                        <th class="py-2 px-4 text-center">Late</th>
-                        <th class="py-2 px-4 text-center">Excused</th>
+                        <th class="py-2 px-4 text-center">Present <i class="fas fa-check-circle text-green-600"></i></th>
+                        <th class="py-2 px-4 text-center">Absent <i class="fas fa-times-circle text-red-600"></i></th>
+                        <th class="py-2 px-4 text-center">Late <i class="fas fa-clock text-yellow-600"></i></th>
+                        <th class="py-2 px-4 text-center">Excused <i class="fas fa-user-slash text-blue-600"></i></th>
                     </tr>
                 </thead>
                 <tbody id="student-list" class="divide-y divide-gray-200"></tbody>
             </table>
-
             <button type="submit" class="mt-6 bg-green-600 hover:bg-green-700 text-white py-2 px-6 rounded transition-colors">
                 Save Attendance
             </button>
