@@ -1,5 +1,5 @@
-const BACKEND_URL ='http://localhost:8000';
-// const BACKEND_URL = 'https://molek-school-backend-production.up.railway.app';
+// const BACKEND_URL ='http://localhost:8000';
+const BACKEND_URL = 'https://molek-school-backend-production.up.railway.app';
 const TOKEN = localStorage.getItem('access_token');
 
 if (!TOKEN) {
