@@ -1,4 +1,4 @@
-const BACKEND_URL = 'https://molek-school-backend-production.up.railway.app';
+const BACKEND_URL = 'https://molek-school-backend-production.up.railway.app/molek';
 // const BACKEND_URL = 'http://localhost:8000/molek';
 const TOKEN = localStorage.getItem('access_token');
 
@@ -57,7 +57,18 @@ async function loadClasses() {
             headers: { 'Authorization': `Bearer ${TOKEN}` }
         });
         console.log("Fetch response received, status:", res.status);
-        if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
+        if (!res.ok) {
+            if (res.status === 401) {
+                console.log("Unauthorized, attempting token refresh via login.js");
+                const refreshed = await window.refreshToken();
+                if (refreshed) {
+                    TOKEN = localStorage.getItem('access_token'); // Update TOKEN
+                    console.log("Retrying fetch after refresh");
+                    return loadClasses(); // Retry the fetch
+                }
+            }
+            throw new Error(`HTTP error! Status: ${res.status}`);
+        }
 
         const classes = await res.json();
         console.log("Classes data parsed:", classes);
@@ -88,6 +99,18 @@ async function checkAttendanceSubmitted(classId, date) {
             headers: { 'Authorization': `Bearer ${TOKEN}` }
         });
         console.log("Check attendance response status:", res.status);
+        if (!res.ok) {
+            if (res.status === 401) {
+                console.log("Unauthorized, attempting token refresh via login.js");
+                const refreshed = await window.refreshToken();
+                if (refreshed) {
+                    TOKEN = localStorage.getItem('access_token'); // Update TOKEN
+                    console.log("Retrying check after refresh");
+                    return checkAttendanceSubmitted(classId, date);
+                }
+            }
+            throw new Error(`HTTP error! Status: ${res.status}`);
+        }
         const data = await res.json();
         console.log("Check attendance data received:", data);
         return data.submitted;
@@ -132,6 +155,18 @@ document.getElementById('class-select').addEventListener('change', async () => {
             { headers: { 'Authorization': `Bearer ${TOKEN}` } }
         );
         console.log("Students fetch response status:", res.status);
+        if (!res.ok) {
+            if (res.status === 401) {
+                console.log("Unauthorized, attempting token refresh via login.js");
+                const refreshed = await window.refreshToken();
+                if (refreshed) {
+                    TOKEN = localStorage.getItem('access_token'); // Update TOKEN
+                    console.log("Retrying fetch after refresh");
+                    return document.getElementById('class-select').dispatchEvent(new Event('change')); // Retry
+                }
+            }
+            throw new Error(`HTTP error! Status: ${res.status}`);
+        }
         const data = await res.json();
         console.log("Students data received:", data.students);
         const students = data.students || [];
@@ -151,14 +186,14 @@ document.getElementById('class-select').addEventListener('change', async () => {
             tr.dataset.admission = s.admission_number;
             tr.innerHTML = `
                 <td class="py-3 px-4 font-medium">${s.first_name} ${s.last_name}</td>
-                <td class="py-3 px-4 text-center"><i class="fas fa-check-circle text-green-600 status-icon present" data-status="present"></i></td>
-                <td class="py-3 px-4 text-center"><i class="fas fa-times-circle text-red-600 status-icon absent" data-status="absent"></i></td>
-                <td class="py-3 px-4 text-center"><i class="fas fa-clock text-yellow-600 status-icon late" data-status="late"></i></td>
-                <td class="py-3 px-4 text-center"><i class="fas fa-user-slash text-blue-600 status-icon excused" data-status="excused"></i></td>
+                <td class="py-3 px-4 text-center"><i class="fas fa-check-circle text-green-600 status-icon" data-status="present"></i></td>
+                <td class="py-3 px-4 text-center"><i class="fas fa-times-circle text-red-600 status-icon" data-status="absent"></i></td>
+                <td class="py-3 px-4 text-center"><i class="fas fa-clock text-yellow-600 status-icon" data-status="late"></i></td>
+                <td class="py-3 px-4 text-center"><i class="fas fa-user-slash text-blue-600 status-icon" data-status="excused"></i></td>
             `;
             tbody.appendChild(tr);
-            tr.querySelector('.present').classList.add('status-selected');
-            console.log("Student row added with default 'present' status");
+            tr.querySelector('.status-icon').classList.add('active'); // Default to first icon (present)
+            console.log("Student row added with default status");
         });
 
         document.querySelectorAll('.status-icon').forEach(icon => {
@@ -166,8 +201,8 @@ document.getElementById('class-select').addEventListener('change', async () => {
                 console.log("Status icon clicked");
                 const row = icon.closest('tr');
                 console.log("Row identified for student:", row.dataset.admission);
-                row.querySelectorAll('.status-icon').forEach(i => i.classList.remove('status-selected'));
-                icon.classList.add('status-selected');
+                row.querySelectorAll('.status-icon').forEach(i => i.classList.remove('active'));
+                icon.classList.add('active');
                 console.log("Status updated to:", icon.dataset.status);
             });
         });
@@ -175,17 +210,6 @@ document.getElementById('class-select').addEventListener('change', async () => {
         console.error("Error loading students:", err.message);
         showToast("⚠️ Failed to load students", "warning");
     }
-});
-
-document.querySelectorAll('.status-icon').forEach(icon => {
-    icon.addEventListener('click', () => {
-        console.log("Status icon clicked");
-        const row = icon.closest('tr');
-        console.log("Row identified for student:", row.dataset.admission);
-        row.querySelectorAll('.status-icon').forEach(i => i.classList.remove('active'));
-        icon.classList.add('active');
-        console.log("Status updated to:", icon.dataset.status);
-    });
 });
 
 // Submit Attendance
@@ -199,7 +223,7 @@ document.getElementById('attendance-form').addEventListener('submit', async (e) 
 
     rows.forEach(row => {
         const admission = row.dataset.admission;
-        const status = row.querySelector('.status-selected').dataset.status;
+        const status = row.querySelector('.active').dataset.status;
         console.log("Collecting data for student:", admission, "with status:", status);
         formData.push({ admission_number: admission, status });
     });
@@ -222,6 +246,18 @@ document.getElementById('attendance-form').addEventListener('submit', async (e) 
             body: JSON.stringify(payload)
         });
         console.log("Attendance submission response status:", response.status);
+        if (!response.ok) {
+            if (response.status === 401) {
+                console.log("Unauthorized, attempting token refresh via login.js");
+                const refreshed = await window.refreshToken();
+                if (refreshed) {
+                    TOKEN = localStorage.getItem('access_token'); // Update TOKEN
+                    console.log("Retrying submission after refresh");
+                    return document.getElementById('attendance-form').dispatchEvent(new Event('submit')); // Retry
+                }
+            }
+            throw new Error(`HTTP error! Status: ${response.status}`);
+        }
         const result = await response.json();
         console.log("Submission result received:", result);
 
@@ -242,18 +278,19 @@ document.getElementById('attendance-form').addEventListener('submit', async (e) 
 
 // Logout helper
 function clearAuth() {
-    console.log("Logout initiated");
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('user');
-    console.log("Tokens and user data cleared");
-    window.location.href = '/login.html';
-    console.log("Redirected to login page");
+    console.log("Logout initiated in script.js");
+    window.clearAuth(); // Call the login.js version
 }
 
 // Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
-    console.log("DOM content loaded, initialization starting");
+    console.log("script.js DOM content loaded, initialization starting");
+    const accessToken = localStorage.getItem('access_token');
+    const refreshToken = localStorage.getItem('refresh_token');
+    if (accessToken && refreshToken) {
+        console.log("Tokens found, scheduling refresh via login.js");
+        window.scheduleTokenRefresh(); // Trigger refresh from login.js
+    }
     loadClasses();
     console.log("loadClasses function called on DOM load");
 });
